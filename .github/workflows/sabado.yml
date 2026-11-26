@@ -1,0 +1,43 @@
+# Cada sabado a las 6:00 am (hora del centro de Mexico = 12:00 UTC) copia lo que esta en
+# "pendiente/" (rama main) a la rama "publicado", que es de donde se actualizan los Michis.
+# Tambien se puede correr a mano desde la pestana Actions ("Run workflow") o con:
+#   gh workflow run sabado.yml
+name: Publicar los sabados
+
+on:
+  schedule:
+    - cron: '0 12 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Copiar pendiente/ a la rama publicado
+        run: |
+          set -e
+          git config user.name "michi-bot"
+          git config user.email "michi-bot@users.noreply.github.com"
+          mkdir -p /tmp/pendiente
+          cp pendiente/* /tmp/pendiente/
+          if git ls-remote --exit-code --heads origin publicado >/dev/null; then
+            git checkout -B publicado origin/publicado
+          else
+            git checkout --orphan publicado
+            git rm -rf -q .
+          fi
+          cp /tmp/pendiente/* .
+          git add Michi.exe actualizacion.txt
+          if git diff --cached --quiet; then
+            echo "No hay cambios nuevos esta semana."
+          else
+            git commit -q -m "Publicacion del $(date -u +%Y-%m-%d)"
+            git push origin publicado
+          fi
